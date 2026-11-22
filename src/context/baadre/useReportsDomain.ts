@@ -537,9 +537,23 @@ export function useReportsDomain({
       }
 
       const reportNumericId = generateAutoNumericId(COLLECTIONS.REPORTS, reports);
-      const randomNum = Math.floor(1000 + Math.random() * 9000);
-      const trackingCode = `BDR-2026-${randomNum}`;
-      const now = new Date().toISOString();
+      const nowDate = new Date();
+      const datePart = `${nowDate.getFullYear()}${String(nowDate.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}${String(nowDate.getDate()).padStart(2, '0')}`;
+      const codePrefix = `BDR-${datePart}-`;
+      let maxDailySeq = 0;
+      for (const r of reports) {
+        if (r.trackingCode && r.trackingCode.startsWith(codePrefix)) {
+          const seqNum = parseInt(r.trackingCode.slice(codePrefix.length), 10);
+          if (!Number.isNaN(seqNum) && seqNum > maxDailySeq) {
+            maxDailySeq = seqNum;
+          }
+        }
+      }
+      const trackingCode = `${codePrefix}${maxDailySeq + 1}`;
+      const now = nowDate.toISOString();
       const incomingImages = (input.images || []).filter(isValidImageUrl);
       const validImages =
         incomingImages.length > 0
