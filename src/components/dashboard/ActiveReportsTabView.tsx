@@ -3,6 +3,7 @@ import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   CivicReport,
   SECTOR_META,
+  SECTOR_ILLUSTRATIONS,
   ReportSector,
   isReportUrgencyConfirmed,
   isReportOpened,
@@ -251,6 +252,7 @@ export const ActiveReportsTabView: React.FC<ActiveReportsTabViewProps> = ({
               >
                 <SmartAdaptiveImage
                   src={activeCardPhotoSrc}
+                  fallbackSrc={SECTOR_ILLUSTRATIONS[rep.sector] || SECTOR_ILLUSTRATIONS.other}
                   alt={rep.title}
                   disableLightbox
                 />

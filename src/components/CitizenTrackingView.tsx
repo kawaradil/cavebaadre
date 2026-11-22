@@ -15,6 +15,7 @@ import { useLanguage } from '../context/LanguageContext';
 import {
   CivicReport,
   SECTOR_META,
+  SECTOR_ILLUSTRATIONS,
   isReportSentToDepartment,
   isReportUrgencyConfirmed,
 } from '../types/baadre';
@@ -210,12 +211,23 @@ export const CitizenTrackingView: React.FC<CitizenTrackingViewProps> = ({
             {previewReport.images && previewReport.images.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
                 {previewReport.images.map((img, i) => (
-                  <img
+                  <div
                     key={i}
-                    src={img}
-                    alt={previewReport.title}
-                    className="w-full h-28 object-cover rounded-2xl border border-[#BBDDC6]"
-                  />
+                    className="h-28 rounded-2xl overflow-hidden border border-[#BBDDC6]"
+                  >
+                    <img
+                      src={img}
+                      alt={previewReport.title}
+                      onError={(e) => {
+                        const fallback =
+                          SECTOR_ILLUSTRATIONS[previewReport.sector] || SECTOR_ILLUSTRATIONS.other;
+                        if (e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
                 ))}
               </div>
             )}

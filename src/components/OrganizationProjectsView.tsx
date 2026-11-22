@@ -58,28 +58,39 @@ const CompletedWorkCard: React.FC<CompletedWorkCardProps> = ({
 
   // جمع كل صور (بعد الإنجاز) بالترتيب
   const afterImagesList = React.useMemo(() => {
+    const clean = (arr?: string[]) =>
+      (arr || []).filter((u): u is string => Boolean(u && !u.startsWith('blob:')));
+    const workAfter = clean(work.afterImages);
+    const reportAfter = clean(linkedReport?.resolvedImages);
+    const workGeneric = clean(work.images);
     const rawAfter =
-      work.afterImages && work.afterImages.length > 0
-        ? work.afterImages
-        : linkedReport?.resolvedImages && linkedReport.resolvedImages.length > 0
-        ? linkedReport.resolvedImages
-        : work.images && work.images.length > 0
-        ? [work.images[0]]
+      workAfter.length > 0
+        ? workAfter
+        : reportAfter.length > 0
+        ? reportAfter
+        : workGeneric.length > 0
+        ? [workGeneric[0]]
         : [fallbackImg];
-    return Array.from(new Set(rawAfter.filter(Boolean)));
+    return Array.from(new Set(rawAfter));
   }, [work.afterImages, work.images, linkedReport?.resolvedImages, fallbackImg]);
 
   // جمع كل صور (قبل الإنجاز) بالترتيب
   const beforeImagesList = React.useMemo(() => {
+    const clean = (arr?: string[]) =>
+      (arr || []).filter((u): u is string => Boolean(u && !u.startsWith('blob:')));
+    const workBefore = clean(work.beforeImages);
+    const reportBefore = clean(linkedReport?.images);
+    const singleBefore =
+      work.beforeImage && !work.beforeImage.startsWith('blob:') ? [work.beforeImage] : [];
     const rawBefore =
-      work.beforeImages && work.beforeImages.length > 0
-        ? work.beforeImages
-        : linkedReport?.images && linkedReport.images.length > 0
-        ? linkedReport.images
-        : work.beforeImage
-        ? [work.beforeImage]
+      workBefore.length > 0
+        ? workBefore
+        : reportBefore.length > 0
+        ? reportBefore
+        : singleBefore.length > 0
+        ? singleBefore
         : [fallbackImg];
-    return Array.from(new Set(rawBefore.filter(Boolean)));
+    return Array.from(new Set(rawBefore));
   }, [work.beforeImages, work.beforeImage, linkedReport?.images, fallbackImg]);
 
   // دمج جميع صور (بعد الإنجاز + قبل الإنجاز) لدعم التمرير المستمر إلى الأطراف داخل صورة الكارت
@@ -282,6 +293,7 @@ const CompletedWorkCard: React.FC<CompletedWorkCardProps> = ({
           >
             <SmartAdaptiveImage
               src={currentPhotoUrl}
+              fallbackSrc={fallbackImg}
               alt={work.title}
               gallery={galleryItems}
               initialIndex={currentCombinedIdx}

@@ -282,7 +282,42 @@ export function prepareDocumentWithId<T extends Record<string, any>>(
   return cleaned as T & { id: string };
 }
 
-export const MAX_IMAGE_SIZE_BYTES = 95 * 1024; // 95 KB max to ensure documents never exceed Firestore 1MB quota
+export const MAX_IMAGE_SIZE_BYTES = 95 * 1024; // 95 KB max per compressed photo
+let storageAppCheckRejected = false;
+
+export function isValidImageUrl(url?: string | null): url is string {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('blob:')) return false;
+  return (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('/')
+  );
+}
+
+export function isInlineImageDataUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  return url.startsWith('data:image/') && !url.startsWith('data:image/svg+xml');
+}
+
+export function safeCacheArrayToLocalStorage<T>(
+  key: string,
+  items: T[],
+  maxItems = 100
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const limits = [maxItems, 40, 20, 10, 5].filter((n, idx, arr) => n > 0 && arr.indexOf(n) === idx);
+  for (const limitCount of limits) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(items.slice(0, limitCount)));
+      return;
+    } catch {
+      // QuotaExceededError: retry with fewer most-recent entries
+    }
+  }
+}
 
 function getDataUrlByteSize(dataUrl: string): number {
   const base64Index = dataUrl.indexOf(',');
@@ -303,75 +338,105 @@ export function maskPhoneNumber(phone?: string | null): string {
 }
 
 /**
- * ضغط الصور المرفوعة تلقائياً بحيث لا يتجاوز حجم الصورة 95 كيلوبايت مع الحفاظ على وضوحها وأبعادها
+ * ضغط أي Data URL لصورة إلى JPEG مضغوط ضمن ميزانية حجم محددة بالبايت
+ * لضمان وضوح الصورة وعدم تجاوز حد الـ 1 ميجابايت لوثائق Firestore.
+ */
+export function compressImageDataUrl(
+  dataUrl: string,
+  maxDimension = 880,
+  initialQuality = 0.72,
+  maxBytes = MAX_IMAGE_SIZE_BYTES
+): Promise<string> {
+  return new Promise((resolve) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+      resolve(dataUrl || '');
+      return;
+    }
+    if (dataUrl.startsWith('data:image/svg+xml')) {
+      resolve(dataUrl);
+      return;
+    }
+    if (getDataUrlByteSize(dataUrl) <= maxBytes && maxDimension >= 880) {
+      resolve(dataUrl);
+      return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        let currentWidth = width;
+        let currentHeight = height;
+        let quality = initialQuality;
+        let compressed = dataUrl;
+
+        for (let attempt = 0; attempt < 9; attempt++) {
+          canvas.width = Math.max(1, currentWidth);
+          canvas.height = Math.max(1, currentHeight);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          compressed = canvas.toDataURL('image/jpeg', quality);
+
+          if (getDataUrlByteSize(compressed) <= maxBytes) {
+            break;
+          }
+
+          if (quality > 0.36) {
+            quality = Number((quality - 0.1).toFixed(2));
+          } else {
+            currentWidth = Math.round(currentWidth * 0.78);
+            currentHeight = Math.round(currentHeight * 0.78);
+          }
+        }
+
+        resolve(compressed);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * ضغط الصور المرفوعة تلقائياً بحيث لا يتجاوز حجم الصورة الحد المطلوب مع الحفاظ على وضوحها وأبعادها
  * مما يجعل حفظ البلاغات فائق السرعة ويمنع تجاوز حد الـ 1 ميجابايت لوثائق Firestore.
  */
 export function compressImageFile(
   file: File,
   maxDimension = 960,
-  initialQuality = 0.72
+  initialQuality = 0.72,
+  maxBytes = MAX_IMAGE_SIZE_BYTES
 ): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       const dataUrl = ev.target?.result as string;
       if (!dataUrl) {
         resolve('');
         return;
       }
-      const img = new Image();
-      img.onload = () => {
-        try {
-          let width = img.naturalWidth || img.width;
-          let height = img.naturalHeight || img.height;
-
-          if (width > maxDimension || height > maxDimension) {
-            if (width >= height) {
-              height = Math.round((height * maxDimension) / width);
-              width = maxDimension;
-            } else {
-              width = Math.round((width * maxDimension) / height);
-              height = maxDimension;
-            }
-          }
-
-          const canvas = document.createElement('canvas');
-          let currentWidth = width;
-          let currentHeight = height;
-          let quality = initialQuality;
-          let compressed = dataUrl;
-
-          for (let attempt = 0; attempt < 7; attempt++) {
-            canvas.width = Math.max(1, currentWidth);
-            canvas.height = Math.max(1, currentHeight);
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              resolve(dataUrl);
-              return;
-            }
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            compressed = canvas.toDataURL('image/jpeg', quality);
-
-            if (getDataUrlByteSize(compressed) <= MAX_IMAGE_SIZE_BYTES) {
-              break;
-            }
-
-            if (quality > 0.40) {
-              quality = Number((quality - 0.10).toFixed(2));
-            } else {
-              currentWidth = Math.round(currentWidth * 0.80);
-              currentHeight = Math.round(currentHeight * 0.80);
-            }
-          }
-
-          resolve(compressed);
-        } catch {
-          resolve(dataUrl);
-        }
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
+      const compressed = await compressImageDataUrl(dataUrl, maxDimension, initialQuality, maxBytes);
+      resolve(compressed);
     };
     reader.onerror = () => resolve('');
     reader.readAsDataURL(file);
@@ -382,52 +447,104 @@ export function compressImageFile(
  * رفع الصورة إلى مخزن صور فايربيس السحابي الرسمي:
  * gs://baadre-smarteye.firebasestorage.app
  * وإرجاع رابط التنزيل المباشر (Download URL).
- * يُمنع نهائياً التراجع إلى حفظ نصوص Base64 في وثائق Firestore لحماية قاعدة البيانات من تجاوز حد الـ 1MB.
+ * في حال تعذّر الرفع إلى Storage (مثلاً بسبب قيود App Check على نطاق المعاينة أو ضعف الشبكة)،
+ * يتم حفظ نسخة JPEG مضغوطة بدقة متوازنة ضمن الميزانية الآمنة لضمان ظهور صور البلاغ والإنجاز دائماً وعدم فقدانها.
  */
 export async function uploadImageToFirebaseStorage(
   dataUrl: string,
-  folder: 'reports' | 'completed_work' | 'projects' = 'reports'
+  folder: 'reports' | 'completed_work' | 'projects' = 'reports',
+  fallbackMaxBytes = 58 * 1024
 ): Promise<string> {
   if (!dataUrl) return '';
+  const trimmed = dataUrl.trim();
   // إذا كانت الصورة رابطاً سحابياً أو مساراً ثابتاً، يتم إرجاعها مباشرة
   if (
-    dataUrl.startsWith('http://') ||
-    dataUrl.startsWith('https://') ||
-    (dataUrl.startsWith('/') && !dataUrl.startsWith('data:'))
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('data:'))
   ) {
-    return dataUrl;
+    return trimmed;
   }
 
-  try {
-    const uniqueName = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}.jpg`;
-    const objectPath = `${folder}/${uniqueName}`;
-    const imgRef = storageRef(storage, objectPath);
+  // إذا كان ملف SVG توضيحي، لا حاجة لرفعه إلى Storage
+  if (trimmed.startsWith('data:image/svg+xml')) {
+    return trimmed;
+  }
 
-    const uploadTaskPromise = (async () => {
-      await uploadString(imgRef, dataUrl, 'data_url', {
-        contentType: 'image/jpeg',
-        customMetadata: {
-          bucket: FIREBASE_STORAGE_BUCKET,
-          uploadedAt: new Date().toISOString(),
-        },
-      });
-      return await getDownloadURL(imgRef);
-    })();
-
-    const timeoutPromise = new Promise<string>((_, reject) =>
-      setTimeout(() => reject(new Error('Storage upload timeout')), 12000)
-    );
-
-    const downloadUrl = await Promise.race([uploadTaskPromise, timeoutPromise]);
-    if (!downloadUrl || downloadUrl.startsWith('data:')) {
-      throw new Error('فشل الحصول على رابط التنزيل السحابي من Firebase Storage.');
-    }
-    return downloadUrl;
-  } catch (err) {
-    console.warn('[FirebaseStorage] فشل رفع الصورة إلى Storage:', err);
-    // إلغاء التراجع إلى Base64 لمنع تضخم وثائق Firestore؛ يتم إرجاع سلسلة فارغة ليتم استبدالها برابط الأيقونة التوضيحية
+  // إذا لم تكن صورة صالحة (مثل blob URL منتهي)
+  if (!trimmed.startsWith('data:image/')) {
     return '';
   }
+
+  if (!(storageAppCheckRejected && !appCheck)) {
+    try {
+      const uniqueName = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}.jpg`;
+      const objectPath = `${folder}/${uniqueName}`;
+      const imgRef = storageRef(storage, objectPath);
+
+      const uploadTaskPromise = (async () => {
+        await uploadString(imgRef, trimmed, 'data_url', {
+          contentType: 'image/jpeg',
+          customMetadata: {
+            bucket: FIREBASE_STORAGE_BUCKET,
+            uploadedAt: new Date().toISOString(),
+          },
+        });
+        return await getDownloadURL(imgRef);
+      })();
+
+      const timeoutMs = appCheck ? 15000 : 4500;
+      const timeoutPromise = new Promise<string>((_, reject) =>
+        setTimeout(() => reject(new Error('Storage upload timeout')), timeoutMs)
+      );
+
+      const downloadUrl = await Promise.race([uploadTaskPromise, timeoutPromise]);
+      if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
+        return downloadUrl;
+      }
+    } catch (err: any) {
+      const errMsg = String(err?.code || err?.message || err || '').toLowerCase();
+      if (
+        !appCheck &&
+        (errMsg.includes('unauthorized') ||
+          errMsg.includes('unauthenticated') ||
+          errMsg.includes('app-check') ||
+          errMsg.includes('401') ||
+          errMsg.includes('403'))
+      ) {
+        storageAppCheckRejected = true;
+      }
+      console.warn('[FirebaseStorage] تعذر الرفع إلى Storage، سيتم حفظ نسخة مضغوطة آمنة:', errMsg);
+    }
+  }
+
+  // مسار بديل مضمون: ضغط الصورة ضمن الميزانية الآمنة حتى لا تختفي الصورة أو تستبدل برسم افتراضي
+  return await compressImageDataUrl(trimmed, 800, 0.68, fallbackMaxBytes);
+}
+
+/**
+ * رفع مجموعة صور دفعة واحدة مع توزيع ميزانية الحجم تلقائياً عند التراجع إلى النسخ المضغوطة
+ * بحيث لا يتجاوز مجموع الصور في أي وثيقة حد Firestore (1MB) حتى عند رفع 10 صور.
+ */
+export async function uploadImagesBatch(
+  images: string[],
+  folder: 'reports' | 'completed_work' | 'projects' = 'reports',
+  maxTotalBytes = 340 * 1024
+): Promise<string[]> {
+  const validInput = (images || []).filter(isValidImageUrl).slice(0, MAX_UPLOAD_IMAGES);
+  if (validInput.length === 0) return [];
+
+  // احتساب الحجم الثنائي الأقصى لكل صورة عند التراجع (مع مراعاة زيادة ~34% للترميز Base64)
+  const perImageBinaryBudget = Math.max(
+    22 * 1024,
+    Math.min(72 * 1024, Math.floor((maxTotalBytes * 0.72) / validInput.length))
+  );
+
+  const uploaded = await Promise.all(
+    validInput.map((img) => uploadImageToFirebaseStorage(img, folder, perImageBinaryBudget))
+  );
+
+  return uploaded.filter(isValidImageUrl);
 }
 
 
@@ -510,17 +627,19 @@ export function buildCompletedWorkDocumentFromReport(
     );
 
   const fallbackSectorImg = SECTOR_ILLUSTRATIONS[report.sector] || SECTOR_ILLUSTRATIONS.other;
+  const filteredBefore = (report.images || []).filter(isValidImageUrl).slice(0, MAX_UPLOAD_IMAGES);
   const validBeforeImages =
-    report.images && report.images.length > 0
-      ? report.images.slice(0, MAX_UPLOAD_IMAGES)
-      : [fallbackSectorImg];
+    filteredBefore.length > 0 ? filteredBefore : [fallbackSectorImg];
   const beforePhoto = validBeforeImages[0] || fallbackSectorImg;
 
+  const filteredAfter = (report.resolvedImages || [])
+    .filter(isValidImageUrl)
+    .slice(0, MAX_UPLOAD_IMAGES);
   const validResolvedImages =
-    report.resolvedImages && report.resolvedImages.length > 0
-      ? report.resolvedImages.slice(0, MAX_UPLOAD_IMAGES)
-      : [beforePhoto];
+    filteredAfter.length > 0 ? filteredAfter : [beforePhoto];
   const primaryAfterPhoto = validResolvedImages[0] || beforePhoto;
+
+  const hasInlinePhoto = [...validBeforeImages, ...validResolvedImages].some(isInlineImageDataUrl);
 
   const completingDept =
     (report.assignedTeam && report.assignedTeam.trim()) || 'مديرية بلدية باعدرى';
@@ -554,8 +673,9 @@ export function buildCompletedWorkDocumentFromReport(
       reportedAt: report.createdAt,
       completedAt: nowIso,
       beneficiariesCount: 'أهالي الحي',
-      images: [...validResolvedImages, ...validBeforeImages],
-      beforeImage: beforePhoto,
+      // تجنب مضاعفة حجم الوثيقة في Firestore عند استخدام النسخ المضغوطة (beforeImages و afterImages كافيتان)
+      images: hasInlinePhoto ? [] : [...validResolvedImages, ...validBeforeImages],
+      beforeImage: hasInlinePhoto ? '' : beforePhoto,
       beforeImages: validBeforeImages,
       afterImages: validResolvedImages.length > 0 ? validResolvedImages : [primaryAfterPhoto],
       organizationName: completingDept,

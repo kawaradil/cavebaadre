@@ -13,7 +13,8 @@ import {
 import { playSuccessSound } from '../lib/sound';
 import {
   compressImageFile,
-  uploadImageToFirebaseStorage,
+  uploadImagesBatch,
+  isInlineImageDataUrl,
   MAX_UPLOAD_IMAGES,
 } from '../lib/firebase';
 import {
@@ -104,30 +105,30 @@ export const AddOrganizationProjectModal: React.FC<AddOrganizationProjectModalPr
 
     try {
       if (beforeImages.length > 0) {
-        const uploaded = await Promise.all(
-          beforeImages
-            .slice(0, MAX_UPLOAD_IMAGES)
-            .map((img) => uploadImageToFirebaseStorage(img, 'completed_work'))
+        const uploadedBefore = await uploadImagesBatch(
+          beforeImages.slice(0, MAX_UPLOAD_IMAGES),
+          'completed_work',
+          300 * 1024
         );
-        const validUploaded = uploaded.filter((url): url is string => Boolean(url && !url.startsWith('data:')));
-        if (validUploaded.length > 0) {
-          finalBeforeList = validUploaded;
+        if (uploadedBefore.length > 0) {
+          finalBeforeList = uploadedBefore;
         }
       }
       if (afterImages.length > 0) {
-        const uploaded = await Promise.all(
-          afterImages
-            .slice(0, MAX_UPLOAD_IMAGES)
-            .map((img) => uploadImageToFirebaseStorage(img, 'completed_work'))
+        const uploadedAfter = await uploadImagesBatch(
+          afterImages.slice(0, MAX_UPLOAD_IMAGES),
+          'completed_work',
+          300 * 1024
         );
-        const validUploaded = uploaded.filter((url): url is string => Boolean(url && !url.startsWith('data:')));
-        if (validUploaded.length > 0) {
-          finalAfterList = validUploaded;
+        if (uploadedAfter.length > 0) {
+          finalAfterList = uploadedAfter;
         }
       }
     } finally {
       setIsUploadingStorage(false);
     }
+
+    const hasInlinePhoto = [...finalBeforeList, ...finalAfterList].some(isInlineImageDataUrl);
 
     playSuccessSound();
 
@@ -157,13 +158,13 @@ export const AddOrganizationProjectModal: React.FC<AddOrganizationProjectModalPr
       reporterName: reporterName.trim() || tr('مواطن من باعدرى', 'هاوڵاتییەک لە باعەدرێ', 'Baadre Citizen'),
       reporterPhone: reporterPhone.trim() || '07500000000',
       managedByPeople: [completedDepartment.trim()],
-      beforeImage: finalBeforeList[0] || defaultImg,
+      beforeImage: hasInlinePhoto ? '' : finalBeforeList[0] || defaultImg,
       beforeImages: finalBeforeList,
       afterImages: finalAfterList,
       progressPercentage: 100,
       startDate: new Date().toISOString().slice(0, 10),
       expectedCompletionDate: new Date().toISOString().slice(0, 10),
-      images: finalAfterList,
+      images: hasInlinePhoto ? [] : finalAfterList,
     });
 
     onClose();

@@ -25,6 +25,8 @@ import {
   OperationType,
   handleFirestoreError,
   maskPhoneNumber,
+  isValidImageUrl,
+  safeCacheArrayToLocalStorage,
 } from '../../lib/firebase';
 import {
   triggerNewReportServerNotification,
@@ -307,9 +309,7 @@ export function useReportsDomain({
         });
 
         setReports(remoteReports);
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(remoteReports.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, remoteReports, 100);
 
         setSelectedReportState((curr) => {
           if (!curr) return null;
@@ -540,10 +540,10 @@ export function useReportsDomain({
       const randomNum = Math.floor(1000 + Math.random() * 9000);
       const trackingCode = `BDR-2026-${randomNum}`;
       const now = new Date().toISOString();
-      const nonBase64Images = (input.images || []).filter((img) => !img.startsWith('data:'));
+      const incomingImages = (input.images || []).filter(isValidImageUrl);
       const validImages =
-        nonBase64Images.length > 0
-          ? nonBase64Images.slice(0, 10)
+        incomingImages.length > 0
+          ? incomingImages.slice(0, 10)
           : [SECTOR_ILLUSTRATIONS[input.sector] || SECTOR_ILLUSTRATIONS.other];
       const latVal = input.latitude ?? input.lat ?? 36.7186;
       const lngVal = input.longitude ?? input.lng ?? 43.2614;
@@ -591,7 +591,11 @@ export function useReportsDomain({
       );
 
       knownReportIdsRef.current.add(newReport.id);
-      setReports((prev) => [newReport, ...prev]);
+      setReports((prev) => {
+        const next = [newReport, ...prev];
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
+        return next;
+      });
       if (auth.currentUser) {
         setMyReportIds((prev) => [newReport.id, ...prev.filter((id) => id !== newReport.id)]);
       }
@@ -661,11 +665,14 @@ export function useReportsDomain({
       }
 
       const now = new Date().toISOString();
-      const nonBase64Images = (input.images || []).filter((img) => !img.startsWith('data:'));
+      const incomingImages = (input.images || []).filter(isValidImageUrl);
+      const existingValidImages = (targetReport.images || []).filter(isValidImageUrl);
       const validImages =
-        nonBase64Images.length > 0
-          ? nonBase64Images.slice(0, 10)
-          : targetReport.images.filter((img) => !img.startsWith('data:'));
+        incomingImages.length > 0
+          ? incomingImages.slice(0, 10)
+          : existingValidImages.length > 0
+          ? existingValidImages
+          : [SECTOR_ILLUSTRATIONS[input.sector] || SECTOR_ILLUSTRATIONS.other];
       const latVal = input.latitude ?? input.lat ?? targetReport.latitude;
       const lngVal = input.longitude ?? input.lng ?? targetReport.longitude;
 
@@ -702,9 +709,7 @@ export function useReportsDomain({
 
       setReports((prev) => {
         const next = prev.map((r) => (r.id === reportId ? updatedReport : r));
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(next.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
       setSelectedReportState(updatedReport);
@@ -830,15 +835,17 @@ export function useReportsDomain({
           : targetReport.assignedTeam ||
             SECTOR_DEFAULT_DEPARTMENT[targetReport.sector] ||
             'مديرية بلدية باعدرى';
-      const cleanResolved = (resolvedImages || []).filter((img) => !img.startsWith('data:'));
+      const cleanResolved = (resolvedImages || []).filter(isValidImageUrl);
+      const existingResolved = (targetReport.resolvedImages || []).filter(isValidImageUrl);
+      const existingReportImgs = (targetReport.images || []).filter(isValidImageUrl);
       const finalResolvedImgs =
         cleanResolved.length > 0
           ? cleanResolved
-          : targetReport.resolvedImages && targetReport.resolvedImages.length > 0
-          ? targetReport.resolvedImages.filter((img) => !img.startsWith('data:'))
+          : existingResolved.length > 0
+          ? existingResolved
           : status === 'resolved'
-          ? targetReport.images && targetReport.images.length > 0
-            ? targetReport.images.filter((img) => !img.startsWith('data:')).slice(0, 1)
+          ? existingReportImgs.length > 0
+            ? existingReportImgs.slice(0, 1)
             : [SECTOR_ILLUSTRATIONS[targetReport.sector] || SECTOR_ILLUSTRATIONS.other]
           : targetReport.resolvedImages;
 
@@ -888,9 +895,7 @@ export function useReportsDomain({
 
       setReports((prev) => {
         const next = prev.map((r) => (r.id === reportId ? updatedReport : r));
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(next.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
 
@@ -934,9 +939,7 @@ export function useReportsDomain({
               (!p.trackingCode || p.trackingCode !== updatedReport.trackingCode)
           );
           const next = [completedWorkDoc!, ...withoutCurrentReport];
-          try {
-            localStorage.setItem(CACHE_KEY_PROJECTS, JSON.stringify(next.slice(0, 100)));
-          } catch {}
+          safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, next, 100);
           return next;
         });
       } else {
@@ -956,9 +959,7 @@ export function useReportsDomain({
                 (!p.reportId || String(p.reportId) !== String(targetReport.id)) &&
                 (!p.trackingCode || p.trackingCode !== targetReport.trackingCode)
             );
-            try {
-              localStorage.setItem(CACHE_KEY_PROJECTS, JSON.stringify(next.slice(0, 100)));
-            } catch {}
+            safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, next, 100);
             return next;
           });
         }
@@ -1060,9 +1061,7 @@ export function useReportsDomain({
 
       setReports((prev) => {
         const next = prev.map((r) => (r.id === reportId ? updatedReport : r));
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(next.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
       setSelectedReportState(updatedReport);
@@ -1075,9 +1074,7 @@ export function useReportsDomain({
               (!p.reportId || String(p.reportId) !== String(targetReport.id)) &&
               (!p.trackingCode || p.trackingCode !== targetReport.trackingCode)
           );
-          try {
-            localStorage.setItem(CACHE_KEY_PROJECTS, JSON.stringify(next.slice(0, 100)));
-          } catch {}
+          safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, next, 100);
           return next;
         });
       }
@@ -1116,9 +1113,7 @@ export function useReportsDomain({
 
       setReports((prev) => {
         const next = prev.map((r) => (r.id === reportId ? updatedReport : r));
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(next.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
       setSelectedReportState(updatedReport);
@@ -1159,9 +1154,7 @@ export function useReportsDomain({
       );
       setReports((prev) => {
         const next = prev.filter((r) => r.id !== reportId);
-        try {
-          localStorage.setItem(CACHE_KEY_REPORTS, JSON.stringify(next.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
       setMyReportIds((prev) => prev.filter((id) => id !== reportId));
@@ -1171,9 +1164,7 @@ export function useReportsDomain({
         const linkedIds = new Set(linkedWorks.map((w) => w.id));
         setProjects((prev) => {
           const next = prev.filter((p) => !linkedIds.has(p.id));
-          try {
-            localStorage.setItem(CACHE_KEY_PROJECTS, JSON.stringify(next.slice(0, 100)));
-          } catch {}
+          safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, next, 100);
           return next;
         });
       }

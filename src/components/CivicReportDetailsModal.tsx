@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   CivicReport,
   SECTOR_META,
+  SECTOR_ILLUSTRATIONS,
   URGENCY_META,
   ReportStatus,
   ReportUrgency,
@@ -15,7 +16,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { playClickSound, playSuccessSound } from '../lib/sound';
 import {
   compressImageFile,
-  uploadImageToFirebaseStorage,
+  uploadImagesBatch,
+  isValidImageUrl,
   MAX_UPLOAD_IMAGES,
 } from '../lib/firebase';
 import { SmartAdaptiveImage } from './SmartAdaptiveImage';
@@ -327,19 +329,15 @@ export const CivicReportDetailsModal: React.FC<CivicReportDetailsModalProps> = (
     }
     setStatusNotes(updatedNotesMap);
 
-    let finalResolvedImages = resolvedImages.filter((img) => !img.startsWith('data:'));
+    let finalResolvedImages = resolvedImages.filter(isValidImageUrl);
 
     if (stepStatus === 'resolved') {
       setIsUploadingStorage(true);
       try {
         if (resolvedImages.length > 0) {
-          const uploaded = await Promise.all(
-            resolvedImages
-              .slice(0, MAX_UPLOAD_IMAGES)
-              .map((img) => uploadImageToFirebaseStorage(img, 'completed_work'))
-          );
-          finalResolvedImages = uploaded.filter(
-            (url): url is string => Boolean(url && !url.startsWith('data:'))
+          finalResolvedImages = await uploadImagesBatch(
+            resolvedImages.slice(0, MAX_UPLOAD_IMAGES),
+            'completed_work'
           );
           setResolvedImages(finalResolvedImages);
         }
@@ -552,6 +550,7 @@ export const CivicReportDetailsModal: React.FC<CivicReportDetailsModalProps> = (
               <div className="w-full h-full relative">
                 <SmartAdaptiveImage
                   src={report.images[activeReportImageIdx] || report.images[0]}
+                  fallbackSrc={SECTOR_ILLUSTRATIONS[report.sector] || SECTOR_ILLUSTRATIONS.other}
                   alt={report.title}
                   gallery={report.images}
                   initialIndex={activeReportImageIdx}
@@ -576,6 +575,7 @@ export const CivicReportDetailsModal: React.FC<CivicReportDetailsModalProps> = (
                   >
                     <SmartAdaptiveImage
                       src={imgUrl}
+                      fallbackSrc={SECTOR_ILLUSTRATIONS[report.sector] || SECTOR_ILLUSTRATIONS.other}
                       alt={`${report.title} ${idx + 1}`}
                       disableLightbox
                     />

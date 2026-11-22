@@ -17,6 +17,7 @@ import {
   prepareDocumentWithId,
   OperationType,
   handleFirestoreError,
+  safeCacheArrayToLocalStorage,
 } from '../../lib/firebase';
 import { CivicReport, OrganizationProject } from '../../types/baadre';
 import { CACHE_KEY_PROJECTS } from './types';
@@ -88,9 +89,7 @@ export function useProjectsDomain({
 
         syncNumericCounterWithItems(COLLECTIONS.COMPLETED_WORK, uniqueRemoteWorks);
         setProjects(uniqueRemoteWorks);
-        try {
-          localStorage.setItem(CACHE_KEY_PROJECTS, JSON.stringify(uniqueRemoteWorks.slice(0, 100)));
-        } catch {}
+        safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, uniqueRemoteWorks, 100);
       },
       () => {}
     );
@@ -112,7 +111,11 @@ export function useProjectsDomain({
         },
         numericId
       );
-      setProjects((prev) => [newProj, ...prev]);
+      setProjects((prev) => {
+        const next = [newProj, ...prev];
+        safeCacheArrayToLocalStorage(CACHE_KEY_PROJECTS, next, 100);
+        return next;
+      });
       setDoc(doc(db, COLLECTIONS.COMPLETED_WORK, newProj.id), newProj).catch((err) => {
         try {
           handleFirestoreError(

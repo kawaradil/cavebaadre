@@ -28,6 +28,7 @@ import { playClickSound, playSuccessSound } from '../lib/sound';
 import {
   compressImageFile,
   uploadImageToFirebaseStorage,
+  isValidImageUrl,
   MAX_UPLOAD_IMAGES,
 } from '../lib/firebase';
 import { FullScreenGoogleMapPickerModal } from './FullScreenGoogleMapPickerModal';
@@ -233,12 +234,16 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
         ? customNeighborhood.trim()
         : neighborhood.trim() || tr('مركز باعدرى', 'سەنتەری باعەدرێ', 'Baadre Center');
 
+    const validUploaded = uploadedImages.filter(isValidImageUrl);
+    const validFromItems = photoItems
+      .map((p) => p.storageUrl)
+      .filter(isValidImageUrl);
     const finalImagesList =
-      uploadedImages.length > 0
-        ? uploadedImages
-        : photoItems.length > 0
-        ? photoItems.map((p) => p.storageUrl || p.previewUrl)
-        : [SECTOR_ILLUSTRATIONS[sector]];
+      validUploaded.length > 0
+        ? validUploaded
+        : validFromItems.length > 0
+        ? validFromItems
+        : [SECTOR_ILLUSTRATIONS[sector] || SECTOR_ILLUSTRATIONS.other];
 
     const reportPayload = {
       title:
@@ -321,37 +326,53 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
       playClickSound();
       setIsProcessingImagesOnNext(true);
       try {
-        const needsUpload = photoItems.some((item) => !item.storageUrl && item.file);
+        const needsUpload = photoItems.some((item) => !isValidImageUrl(item.storageUrl) && item.file);
         if (!needsUpload) {
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => setTimeout(r, 250));
           const validUrls = photoItems
             .map((item) => item.storageUrl)
-            .filter((url): url is string => Boolean(url && !url.startsWith('data:')));
+            .filter(isValidImageUrl);
           setUploadedImages(
             validUrls.length > 0
               ? validUrls
               : [SECTOR_ILLUSTRATIONS[sector] || SECTOR_ILLUSTRATIONS.other]
           );
         } else {
+          // توزيع الميزانية بذكاء حسب عدد الصور بحيث لا يتجاوز مجموع الصور حد Firestore الآمن
+          const perPhotoBudgetBytes = Math.max(
+            24 * 1024,
+            Math.min(72 * 1024, Math.floor((340 * 1024 * 0.72) / Math.max(1, photoItems.length)))
+          );
           const processedItems = await Promise.all(
             photoItems.map(async (item) => {
-              if (item.storageUrl && !item.storageUrl.startsWith('data:')) return item;
+              if (isValidImageUrl(item.storageUrl)) return item;
               if (!item.file) return { ...item, storageUrl: '' };
-              const compressedDataUrl = await compressImageFile(item.file, 500);
-              const storageUrl = await uploadImageToFirebaseStorage(
-                compressedDataUrl,
-                'reports'
+              const compressedDataUrl = await compressImageFile(
+                item.file,
+                880,
+                0.72,
+                perPhotoBudgetBytes
               );
+              const resolvedUrl = await uploadImageToFirebaseStorage(
+                compressedDataUrl,
+                'reports',
+                perPhotoBudgetBytes
+              );
+              const finalUrl = isValidImageUrl(resolvedUrl)
+                ? resolvedUrl
+                : isValidImageUrl(compressedDataUrl)
+                ? compressedDataUrl
+                : '';
               return {
                 ...item,
-                storageUrl: storageUrl && !storageUrl.startsWith('data:') ? storageUrl : '',
+                storageUrl: finalUrl,
               };
             })
           );
           setPhotoItems(processedItems);
           const validUrls = processedItems
             .map((item) => item.storageUrl)
-            .filter((url): url is string => Boolean(url && !url.startsWith('data:')));
+            .filter(isValidImageUrl);
           setUploadedImages(
             validUrls.length > 0
               ? validUrls

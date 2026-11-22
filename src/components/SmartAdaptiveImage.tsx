@@ -11,6 +11,7 @@ export interface GallerySlideItem {
 
 interface SmartAdaptiveImageProps {
   src?: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   containerClassName?: string;
@@ -31,6 +32,7 @@ interface SmartAdaptiveImageProps {
  */
 export const SmartAdaptiveImage: React.FC<SmartAdaptiveImageProps> = ({
   src,
+  fallbackSrc,
   alt,
   className = '',
   containerClassName = '',
@@ -43,9 +45,17 @@ export const SmartAdaptiveImage: React.FC<SmartAdaptiveImageProps> = ({
 }) => {
   const { language, isRTL, dir } = useLanguage();
   const [orientation, setOrientation] = useState<'landscape' | 'portrait' | 'loading'>('loading');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(initialIndex);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
+  useEffect(() => {
+    setLoadFailed(false);
+    setOrientation('loading');
+  }, [src]);
+
+  const effectiveSrc = loadFailed && fallbackSrc ? fallbackSrc : src;
 
   const tr = (ar: string, ku: string, en: string) =>
     language === 'ku' ? ku : language === 'en' ? en : ar;
@@ -106,12 +116,12 @@ export const SmartAdaptiveImage: React.FC<SmartAdaptiveImageProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isViewerOpen, isRTL, normalizedGallery.length]);
 
-  if (!src) {
+  if (!effectiveSrc) {
     return <div className={`w-full h-full bg-[#E8F4EA] ${containerClassName}`} />;
   }
 
   const isPortrait = orientation === 'portrait';
-  const currentSlide = normalizedGallery[activeIdx] || { url: src, badge: badgeText };
+  const currentSlide = normalizedGallery[activeIdx] || { url: effectiveSrc, badge: badgeText };
 
   const goPrev = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -137,10 +147,15 @@ export const SmartAdaptiveImage: React.FC<SmartAdaptiveImageProps> = ({
       >
         {/* إذا كانت الصورة 9:16 (طويلة) تظهر كما هي طويلة بالكامل في المنتصف، وإذا كانت 16:9 تتوسط أوتوماتيكياً */}
         <img
-          src={src}
+          src={effectiveSrc}
           alt={alt}
           loading="lazy"
           onLoad={handleLoad}
+          onError={() => {
+            if (!loadFailed && fallbackSrc && effectiveSrc !== fallbackSrc) {
+              setLoadFailed(true);
+            }
+          }}
           className={
             isPortrait
               ? `relative z-10 h-full w-auto max-w-full mx-auto my-auto object-contain object-center transition-transform duration-500 ${
