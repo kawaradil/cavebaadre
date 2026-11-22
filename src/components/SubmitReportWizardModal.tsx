@@ -17,7 +17,10 @@ import {
   formatWhatsAppReportMessage,
   isReportSentToDepartment,
 } from '../types/baadre';
-import { toWhatsAppIntlNumber } from '../constants/officialContact';
+import {
+  toWhatsAppIntlNumber,
+  resolveActiveReportWhatsAppPhone,
+} from '../constants/officialContact';
 import { useBaadre } from '../context/BaadreContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -284,7 +287,9 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
     if (reportToDispatch) {
       const msg = formatWhatsAppReportMessage(reportToDispatch);
       const targetWa = toWhatsAppIntlNumber(
-        contactSettings.whatsappReportsNumber || MUNICIPAL_WHATSAPP_NUMBER
+        resolveActiveReportWhatsAppPhone(
+          contactSettings.whatsappReportsNumber || MUNICIPAL_WHATSAPP_NUMBER
+        )
       );
       const url = `https://wa.me/${targetWa}?text=${encodeURIComponent(msg)}`;
       const link = document.createElement('a');

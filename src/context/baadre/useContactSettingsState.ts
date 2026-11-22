@@ -4,7 +4,9 @@ import { db, auth } from '../../lib/firebase';
 import {
   OFFICIAL_PHONE_LOCAL,
   OFFICIAL_CONTACT_EMAIL,
+  REPORT_SUBMISSION_PHONE_LOCAL,
   resolveActiveOfficialPhone,
+  resolveActiveReportWhatsAppPhone,
 } from '../../constants/officialContact';
 import {
   CloudContactSettings,
@@ -19,7 +21,9 @@ export function useContactSettingsState(canAccessAdmin: boolean) {
       if (cached) {
         const parsed = JSON.parse(cached);
         return {
-          whatsappReportsNumber: resolveActiveOfficialPhone(parsed.whatsappReportsNumber),
+          whatsappReportsNumber: resolveActiveReportWhatsAppPhone(
+            parsed.whatsappReportsNumber
+          ),
           contactPhone: resolveActiveOfficialPhone(parsed.contactPhone),
           contactEmail: OFFICIAL_CONTACT_EMAIL,
         };
@@ -34,7 +38,7 @@ export function useContactSettingsState(canAccessAdmin: boolean) {
       .then((data) => {
         if (data?.settings) {
           const synced: CloudContactSettings = {
-            whatsappReportsNumber: resolveActiveOfficialPhone(
+            whatsappReportsNumber: resolveActiveReportWhatsAppPhone(
               data.settings.whatsappReportsNumber
             ),
             contactPhone: resolveActiveOfficialPhone(data.settings.contactPhone),
@@ -53,7 +57,7 @@ export function useContactSettingsState(canAccessAdmin: boolean) {
       (snap) => {
         if (snap.exists()) {
           const d = snap.data() as Record<string, any>;
-          const resolvedWa = resolveActiveOfficialPhone(d.whatsappReportsNumber);
+          const resolvedWa = resolveActiveReportWhatsAppPhone(d.whatsappReportsNumber);
           const resolvedPhone = resolveActiveOfficialPhone(d.contactPhone);
           const next: CloudContactSettings = {
             whatsappReportsNumber: resolvedWa,
@@ -98,7 +102,7 @@ export function useContactSettingsState(canAccessAdmin: boolean) {
 
       const nextSettings: CloudContactSettings = {
         whatsappReportsNumber:
-          String(input.whatsappReportsNumber || '').trim() || OFFICIAL_PHONE_LOCAL,
+          String(input.whatsappReportsNumber || '').trim() || REPORT_SUBMISSION_PHONE_LOCAL,
         contactPhone: String(input.contactPhone || '').trim() || OFFICIAL_PHONE_LOCAL,
         contactEmail: OFFICIAL_CONTACT_EMAIL,
       };

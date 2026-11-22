@@ -14,6 +14,7 @@ import {
 import {
   OFFICIAL_PHONE_LOCAL,
   OFFICIAL_CONTACT_EMAIL,
+  REPORT_SUBMISSION_PHONE_LOCAL,
 } from '../../constants/officialContact';
 
 export const STORAGE_MY_REPORT_IDS_KEY = 'cave_baadre_my_report_ids_v3';
@@ -82,7 +83,7 @@ export interface CloudContactSettings {
 }
 
 export const DEFAULT_CLOUD_CONTACT_SETTINGS: CloudContactSettings = {
-  whatsappReportsNumber: OFFICIAL_PHONE_LOCAL,
+  whatsappReportsNumber: REPORT_SUBMISSION_PHONE_LOCAL,
   contactPhone: OFFICIAL_PHONE_LOCAL,
   contactEmail: OFFICIAL_CONTACT_EMAIL,
 };

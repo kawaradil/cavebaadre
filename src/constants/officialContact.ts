@@ -9,7 +9,15 @@ export const OFFICIAL_PHONE_E164 = '+9647502138853';
 export const OFFICIAL_PHONE_FORMATTED = '07502138853';
 export const OFFICIAL_CONTACT_EMAIL = 'cavebaadre@gmail.com';
 
+/**
+ * Dedicated WhatsApp number used ONLY when sending a citizen report to the organization.
+ */
+export const REPORT_SUBMISSION_PHONE_LOCAL = '07507155015';
+export const REPORT_SUBMISSION_WHATSAPP_INTL = '9647507155015';
+export const REPORT_SUBMISSION_PHONE_E164 = '+9647507155015';
+
 const LEGACY_PHONE_TAILS = ['7749019911', '7504738358', '7756063636'];
+const LEGACY_REPORT_WA_TAILS = [...LEGACY_PHONE_TAILS, '7502138853'];
 
 /**
  * Replaces empty or legacy default numbers with `OFFICIAL_PHONE_LOCAL` (`07502138853`),
@@ -24,6 +32,26 @@ export function resolveActiveOfficialPhone(phone?: string | null): string {
   }
   if (digits === OFFICIAL_WHATSAPP_INTL || digits === OFFICIAL_PHONE_LOCAL) {
     return OFFICIAL_PHONE_LOCAL;
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves the WhatsApp number used exclusively for sending citizen reports to the organization.
+ * Migrates empty or legacy values (including prior shared official number) to `07507155015` (`+964 750 715 5015`).
+ */
+export function resolveActiveReportWhatsAppPhone(phone?: string | null): string {
+  const trimmed = String(phone || '').trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits || digits.length < 10) return REPORT_SUBMISSION_PHONE_LOCAL;
+  if (LEGACY_REPORT_WA_TAILS.some((tail) => digits.endsWith(tail))) {
+    return REPORT_SUBMISSION_PHONE_LOCAL;
+  }
+  if (
+    digits === REPORT_SUBMISSION_WHATSAPP_INTL ||
+    digits === REPORT_SUBMISSION_PHONE_LOCAL
+  ) {
+    return REPORT_SUBMISSION_PHONE_LOCAL;
   }
   return trimmed;
 }

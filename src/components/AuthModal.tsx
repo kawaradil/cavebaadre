@@ -17,8 +17,10 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useBaadre } from '../context/BaadreContext';
-import { MUNICIPAL_WHATSAPP_NUMBER } from '../types/baadre';
-import { toWhatsAppIntlNumber } from '../constants/officialContact';
+import {
+  OFFICIAL_PHONE_LOCAL,
+  toWhatsAppIntlNumber,
+} from '../constants/officialContact';
 import {
   authService,
   getPasswordResetLockoutStatus,
@@ -71,9 +73,7 @@ export const AuthModal: React.FC = () => {
   if (!isAuthModalOpen) return null;
 
   const adminWhatsappIntl = toWhatsAppIntlNumber(
-    contactSettings?.whatsappReportsNumber ||
-      contactSettings?.contactPhone ||
-      MUNICIPAL_WHATSAPP_NUMBER
+    contactSettings?.contactPhone || OFFICIAL_PHONE_LOCAL
   );
 
   const toShortError = (

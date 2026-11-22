@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   OFFICIAL_PHONE_LOCAL,
   OFFICIAL_CONTACT_EMAIL,
+  REPORT_SUBMISSION_PHONE_LOCAL,
   formatDisplayPhone,
+  resolveActiveReportWhatsAppPhone,
 } from '../../constants/officialContact';
 import { CloudContactSettings } from '../../context/baadre/types';
 import { playClickSound, playSuccessSound } from '../../lib/sound';
@@ -38,14 +40,18 @@ export const SidebarAppSettingsSection: React.FC<SidebarAppSettingsSectionProps>
   updateContactSettings,
   tr,
 }) => {
-  const [waReportsNumberInput, setWaReportsNumberInput] = useState(OFFICIAL_PHONE_LOCAL);
+  const [waReportsNumberInput, setWaReportsNumberInput] = useState(
+    REPORT_SUBMISSION_PHONE_LOCAL
+  );
   const [contactPhoneInput, setContactPhoneInput] = useState(OFFICIAL_PHONE_LOCAL);
   const [contactSaving, setContactSaving] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSuccess, setContactSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    setWaReportsNumberInput(formatDisplayPhone(contactSettings.whatsappReportsNumber));
+    setWaReportsNumberInput(
+      resolveActiveReportWhatsAppPhone(contactSettings.whatsappReportsNumber)
+    );
     setContactPhoneInput(formatDisplayPhone(contactSettings.contactPhone));
   }, [contactSettings.whatsappReportsNumber, contactSettings.contactPhone]);
 
@@ -198,7 +204,7 @@ export const SidebarAppSettingsSection: React.FC<SidebarAppSettingsSectionProps>
                         dir="ltr"
                         value={waReportsNumberInput}
                         onChange={(e) => setWaReportsNumberInput(e.target.value)}
-                        placeholder={OFFICIAL_PHONE_LOCAL}
+                        placeholder={REPORT_SUBMISSION_PHONE_LOCAL}
                         className="w-full px-3 py-2 rounded-xl bg-white border-0 shadow-2xs text-xs font-mono font-bold text-[#1B3A46] focus:outline-none"
                       />
                     </div>
@@ -256,7 +262,7 @@ export const SidebarAppSettingsSection: React.FC<SidebarAppSettingsSectionProps>
                         try {
                           await updateContactSettings({
                             whatsappReportsNumber:
-                              waReportsNumberInput.trim() || OFFICIAL_PHONE_LOCAL,
+                              waReportsNumberInput.trim() || REPORT_SUBMISSION_PHONE_LOCAL,
                             contactPhone: contactPhoneInput.trim() || OFFICIAL_PHONE_LOCAL,
                             contactEmail: OFFICIAL_CONTACT_EMAIL,
                           });

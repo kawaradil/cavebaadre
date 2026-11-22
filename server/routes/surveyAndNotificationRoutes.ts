@@ -10,7 +10,9 @@ import { toNewReportNotificationPayloadDTO } from '../../src/types/dto';
 import {
   OFFICIAL_PHONE_LOCAL,
   OFFICIAL_CONTACT_EMAIL,
+  REPORT_SUBMISSION_PHONE_LOCAL,
   resolveActiveOfficialPhone,
+  resolveActiveReportWhatsAppPhone,
 } from '../../src/constants/officialContact';
 import { appendAuditLog, authenticateUser } from './authMiddleware';
 
@@ -361,7 +363,7 @@ surveyAndNotificationRoutes.post(
  * 16. Cloud Contact Settings (Read by all, Updated only by Admin & Super Admin)
  */
 const DEFAULT_CONTACT_SETTINGS = {
-  whatsappReportsNumber: OFFICIAL_PHONE_LOCAL,
+  whatsappReportsNumber: REPORT_SUBMISSION_PHONE_LOCAL,
   contactPhone: OFFICIAL_PHONE_LOCAL,
   contactEmail: OFFICIAL_CONTACT_EMAIL,
 };
@@ -371,7 +373,7 @@ surveyAndNotificationRoutes.get('/settings/contact', async (_req: Request, res: 
     const store = readLocalStore();
     const existing = store.system_config?.contact_settings || {};
     const settings = {
-      whatsappReportsNumber: resolveActiveOfficialPhone(existing.whatsappReportsNumber),
+      whatsappReportsNumber: resolveActiveReportWhatsAppPhone(existing.whatsappReportsNumber),
       contactPhone: resolveActiveOfficialPhone(existing.contactPhone),
       contactEmail: OFFICIAL_CONTACT_EMAIL,
       updatedAt: existing.updatedAt || null,
@@ -397,7 +399,7 @@ surveyAndNotificationRoutes.post(
     }
 
     const body = req.body || {};
-    const cleanWa = resolveActiveOfficialPhone(body.whatsappReportsNumber);
+    const cleanWa = resolveActiveReportWhatsAppPhone(body.whatsappReportsNumber);
     const cleanPhone = resolveActiveOfficialPhone(body.contactPhone);
     const nowIso = new Date().toISOString();
     const updatedSettings = {

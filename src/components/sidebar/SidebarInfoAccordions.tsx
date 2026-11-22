@@ -244,7 +244,7 @@ export const SidebarInfoAccordions: React.FC<SidebarInfoAccordionsProps> = ({
                 </a>
 
                 <a
-                  href={`https://wa.me/${toWhatsAppIntlNumber(contactSettings.whatsappReportsNumber)}`}
+                  href={`https://wa.me/${toWhatsAppIntlNumber(contactSettings.contactPhone)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-start gap-2 p-2.5 rounded-xl bg-[#E3EFF3] hover:bg-[#D2E6EC] transition-colors text-xs font-black text-[#1B3A46] border-0"
@@ -254,7 +254,7 @@ export const SidebarInfoAccordions: React.FC<SidebarInfoAccordionsProps> = ({
                     {tr('واتساب المنظمة:', 'واتسئەپی ڕێکخراو:', 'Official WhatsApp:')}
                   </span>
                   <bdi className="font-mono font-black text-[#1B3A46]" dir="ltr">
-                    {formatDisplayPhone(contactSettings.whatsappReportsNumber)}
+                    {formatDisplayPhone(contactSettings.contactPhone)}
                   </bdi>
                 </a>
 
