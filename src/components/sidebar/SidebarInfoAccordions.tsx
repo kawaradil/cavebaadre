@@ -499,6 +499,50 @@ export const SidebarFooter: React.FC<SidebarFooterProps> = ({
         </a>
       </div>
 
+      {/* شعارات الشركاء والمنظمات الداعمة بشكل متناسق ومصغّر */}
+      <div
+        className="relative z-10 w-full flex items-center justify-center gap-3.5 py-0.5"
+        aria-label={tr(
+          'منظمة RABA بدعم من PAO و NPA',
+          'ڕێکخراوی RABA بە پاڵپشتی PAO و NPA',
+          'RABA Organization supported by PAO & NPA'
+        )}
+      >
+        {[
+          {
+            src: '/assets/aistudio/Picsart_26-11-26_18-54-35-488_416150f2.jpg',
+            alt: 'RABA Organization',
+            title: tr('منظمة رابة للتنمية وبناء القدرات (RABA)', 'ڕێکخراوی ڕابە (RABA)', 'RABA Organization'),
+          },
+          {
+            src: '/assets/aistudio/IMG-20261115-WA0009_1__36354831.jpg',
+            alt: 'Public Aid Organization (PAO)',
+            title: tr('منظمة النجدة الشعبية (PAO)', 'ڕێکخراوی فریاکەوتنی گشتی (PAO)', 'Public Aid Organization (PAO)'),
+          },
+          {
+            src: '/assets/aistudio/IMG-20261115-WA0010_1__21437758.jpg',
+            alt: "Norwegian People's Aid (NPA)",
+            title: tr('منظمة مساعدات الشعب النرويجي (NPA)', 'ڕێکخراوی یارمەتی گەلی نەرویجی (NPA)', "Norwegian People's Aid (NPA)"),
+          },
+        ].map((logo) => (
+          <div
+            key={logo.alt}
+            title={logo.title}
+            className="w-11 h-11 rounded-full bg-white p-1 shadow-[0_3px_10px_rgba(15,49,74,0.10)] flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-200 hover:scale-105"
+            style={{
+              border: `1px solid ${palette.borderSoftHex}`,
+            }}
+          >
+            <img
+              src={logo.src}
+              alt={logo.alt}
+              loading="lazy"
+              className="w-full h-full object-contain rounded-full select-none pointer-events-none"
+            />
+          </div>
+        ))}
+      </div>
+
       <div
         className="relative z-10 flex items-center justify-center gap-1.5 flex-wrap text-[10px] font-bold"
         style={{ color: palette.primaryTextHex }}
