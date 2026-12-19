@@ -29,6 +29,11 @@ import {
   safeCacheArrayToLocalStorage,
 } from '../../lib/firebase';
 import {
+  getIraqDateKey,
+  getIraqDateKeyFromValue,
+  submitReportWithCentralTrackingCode,
+} from '../../lib/reportTrackingCode';
+import {
   triggerNewReportServerNotification,
   subscribeToForegroundReportNotifications,
   showSystemNotificationViaSW,
@@ -517,43 +522,24 @@ export function useReportsDomain({
   }, [reports, searchQuery, selectedSector, selectedStatus, selectedNeighborhood]);
 
   const submitReport = useCallback(
-    (input: SubmitReportInput): CivicReport => {
+    async (input: SubmitReportInput): Promise<CivicReport> => {
       if (!auth.currentUser?.uid) {
         throw new Error('يرجى تسجيل الدخول.');
       }
       const resolvedOwnerUid = auth.currentUser.uid;
+      const nowDate = new Date();
+      const todayIraqKey = getIraqDateKey(nowDate);
 
       if (!isAdmin && !isSuperAdmin) {
-        const todayStr = new Date().toDateString();
         const todayCitizenReportsCount = reports.filter((r) => {
           if (r.ownerUid !== resolvedOwnerUid && r.citizenId !== resolvedOwnerUid) return false;
-          if (!r.createdAt) return false;
-          const reportDate = new Date(r.createdAt);
-          return !Number.isNaN(reportDate.getTime()) && reportDate.toDateString() === todayStr;
+          return getIraqDateKeyFromValue(r.createdAt) === todayIraqKey;
         }).length;
         if (todayCitizenReportsCount >= 3) {
           throw new Error('الحد الأقصى اليومي 3 بلاغات لكل مواطن.');
         }
       }
 
-      const reportNumericId = generateAutoNumericId(COLLECTIONS.REPORTS, reports);
-      const nowDate = new Date();
-      const datePart = `${nowDate.getFullYear()}${String(nowDate.getMonth() + 1).padStart(
-        2,
-        '0'
-      )}${String(nowDate.getDate()).padStart(2, '0')}`;
-      const codePrefix = `BDR-${datePart}-`;
-      let maxDailySeq = 0;
-      for (const r of reports) {
-        if (r.trackingCode && r.trackingCode.startsWith(codePrefix)) {
-          const seqNum = parseInt(r.trackingCode.slice(codePrefix.length), 10);
-          if (!Number.isNaN(seqNum) && seqNum > maxDailySeq) {
-            maxDailySeq = seqNum;
-          }
-        }
-      }
-      const trackingCode = `${codePrefix}${maxDailySeq + 1}`;
-      const now = nowDate.toISOString();
       const incomingImages = (input.images || []).filter(isValidImageUrl);
       const validImages =
         incomingImages.length > 0
@@ -563,67 +549,82 @@ export function useReportsDomain({
       const lngVal = input.longitude ?? input.lng ?? 43.2614;
       const targetDepartment =
         SECTOR_DEFAULT_DEPARTMENT[input.sector] || 'مديرية بلدية باعدرى - الدائرة الخدمية المعنية';
+      const creatorRole = isSuperAdmin ? 'super_admin' : isAdmin ? 'admin' : 'citizen';
+      const safeCitizenName = (input.citizenName.trim() || 'مواطن من باعدرى').slice(0, 200);
+      const safeCitizenPhone = (input.citizenPhone.trim() || '07500000000').slice(0, 40);
 
-      const newReport = prepareDocumentWithId<CivicReport>(
-        COLLECTIONS.REPORTS,
-        {
-          id: reportNumericId,
-          trackingCode,
-          title: input.title.trim().slice(0, 300),
-          description: input.description.trim().slice(0, 5000),
-          sector: input.sector,
-          status: 'pending',
-          urgency: input.urgency || 'normal',
-          neighborhood: input.neighborhood.slice(0, 200),
-          street: (input.street.trim() || input.neighborhood).slice(0, 300),
-          landmark: input.landmark.trim().slice(0, 300),
-          lat: latVal,
-          lng: lngVal,
-          latitude: latVal,
-          longitude: lngVal,
-          images: validImages,
-          citizenId: resolvedOwnerUid,
-          ownerUid: resolvedOwnerUid,
-          creatorRole: isSuperAdmin ? 'super_admin' : isAdmin ? 'admin' : 'citizen',
-          citizenName: (input.citizenName.trim() || 'مواطن من باعدرى').slice(0, 200),
-          citizenPhone: (input.citizenPhone.trim() || '07500000000').slice(0, 40),
-          citizenWhatsapp: (input.citizenPhone.trim() || '07500000000').slice(0, 40),
-          createdAt: now,
-          updatedAt: now,
-          assignedTeam: targetDepartment.slice(0, 300),
-          adminNotes: '',
-          officialNote: '',
-          isUrgencySet: false,
-          urgencySetAt: '',
-          isOpened: false,
-          openedAt: '',
-          upvotesCount: 1,
-          upvotes: 1,
-          viewsCount: 1,
-        },
-        reportNumericId
-      );
+      let allocatedReport: CivicReport;
+      try {
+        const allocated = await submitReportWithCentralTrackingCode<CivicReport>({
+          db,
+          reportsCollection: COLLECTIONS.REPORTS,
+          existingReports: reports,
+          now: nowDate,
+          buildReport: ({ reportId, trackingCode, nowIso }) =>
+            prepareDocumentWithId<CivicReport>(
+              COLLECTIONS.REPORTS,
+              {
+                id: reportId,
+                trackingCode,
+                title: input.title.trim().slice(0, 300),
+                description: input.description.trim().slice(0, 5000),
+                sector: input.sector,
+                status: 'pending',
+                urgency: input.urgency || 'normal',
+                neighborhood: input.neighborhood.slice(0, 200),
+                street: (input.street.trim() || input.neighborhood).slice(0, 300),
+                landmark: input.landmark.trim().slice(0, 300),
+                lat: latVal,
+                lng: lngVal,
+                latitude: latVal,
+                longitude: lngVal,
+                images: validImages,
+                citizenId: resolvedOwnerUid,
+                ownerUid: resolvedOwnerUid,
+                creatorRole,
+                citizenName: safeCitizenName,
+                citizenPhone: safeCitizenPhone,
+                citizenWhatsapp: safeCitizenPhone,
+                createdAt: nowIso,
+                updatedAt: nowIso,
+                assignedTeam: targetDepartment.slice(0, 300),
+                adminNotes: '',
+                officialNote: '',
+                isUrgencySet: false,
+                urgencySetAt: '',
+                isOpened: false,
+                openedAt: '',
+                upvotesCount: 1,
+                upvotes: 1,
+                viewsCount: 1,
+              },
+              reportId
+            ),
+        });
+        allocatedReport = allocated.report;
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.CREATE, COLLECTIONS.REPORTS);
+        } catch {}
+        throw err;
+      }
 
-      knownReportIdsRef.current.add(newReport.id);
+      knownReportIdsRef.current.add(allocatedReport.id);
       setReports((prev) => {
-        const next = [newReport, ...prev];
+        const withoutDup = prev.filter((item) => item.id !== allocatedReport.id);
+        const next = [allocatedReport, ...withoutDup];
         safeCacheArrayToLocalStorage(CACHE_KEY_REPORTS, next, 100);
         return next;
       });
       if (auth.currentUser) {
-        setMyReportIds((prev) => [newReport.id, ...prev.filter((id) => id !== newReport.id)]);
+        setMyReportIds((prev) => [
+          allocatedReport.id,
+          ...prev.filter((id) => id !== allocatedReport.id),
+        ]);
       }
-      setNewAdminReportAlert(newReport);
+      setNewAdminReportAlert(allocatedReport);
 
-      setDoc(doc(db, COLLECTIONS.REPORTS, newReport.id), newReport)
-        .then(() => {
-          triggerNewReportServerNotification(newReport.id).catch(() => {});
-        })
-        .catch((err) => {
-          try {
-            handleFirestoreError(err, OperationType.CREATE, `${COLLECTIONS.REPORTS}/${newReport.id}`);
-          } catch {}
-        });
+      triggerNewReportServerNotification(allocatedReport.id).catch(() => {});
 
       if (auth.currentUser?.uid && auth.currentUser?.email) {
         const authUid = auth.currentUser.uid;
@@ -635,7 +636,7 @@ export function useReportsDomain({
             id: authUid,
             email: auth.currentUser.email,
             reportsSubmittedCount: nextSubmittedCount,
-            lastActiveAt: now,
+            lastActiveAt: allocatedReport.createdAt,
           },
           { merge: true }
         ).catch(() => {});
@@ -644,13 +645,13 @@ export function useReportsDomain({
           {
             uid: authUid,
             reportsSubmittedCount: nextSubmittedCount,
-            updatedAt: now,
+            updatedAt: allocatedReport.createdAt,
           },
           { merge: true }
         ).catch(() => {});
       }
 
-      return newReport;
+      return allocatedReport;
     },
     [reports, isAdmin, isSuperAdmin]
   );

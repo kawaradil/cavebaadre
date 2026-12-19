@@ -88,18 +88,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
 
-  const [isAppInstalled, setIsAppInstalled] = useState<boolean>(() => {
-    try {
-      const isStandalone =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.matchMedia('(display-mode: fullscreen)').matches ||
-        (window.navigator as any).standalone === true;
-      if (isStandalone) return true;
-      return localStorage.getItem('cave_baadre_pwa_installed_v1') === 'true';
-    } catch {
-      return false;
-    }
-  });
   const [localPrompt, setLocalPrompt] = useState<any>(() =>
     typeof window !== 'undefined' ? (window as any).__deferredPwaPrompt || null : null
   );
@@ -110,7 +98,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
       window.matchMedia('(display-mode: fullscreen)').matches ||
       (window.navigator as any).standalone === true;
     if (isStandalone) {
-      setIsAppInstalled(true);
       try {
         localStorage.setItem('cave_baadre_pwa_installed_v1', 'true');
       } catch {}
@@ -129,7 +116,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
     };
 
     const handleAppInstalled = () => {
-      setIsAppInstalled(true);
       (window as any).__deferredPwaPrompt = null;
       setLocalPrompt(null);
       try {
@@ -156,7 +142,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
         const choiceResult = await promptEvent.userChoice;
         if (choiceResult?.outcome === 'accepted') {
           playSuccessSound();
-          setIsAppInstalled(true);
           (window as any).__deferredPwaPrompt = null;
           setLocalPrompt(null);
           try {
@@ -292,26 +277,24 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
                   isRTL ? 'text-right' : 'text-left'
                 }`}
               >
-                {!isAppInstalled && (
-                  <button
-                    type="button"
-                    dir={isRTL ? 'rtl' : 'ltr'}
-                    onClick={handleSidebarInstallClick}
-                    className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#467586] to-[#58899A] hover:from-[#3B6878] hover:to-[#467586] text-white shadow-[0_6px_18px_rgba(30,142,147,0.20)] flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer border-0"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                        <Download className="w-4 h-4 text-white stroke-[2.4]" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-black tracking-wide">
-                        {tr('تثبيت التطبيق', 'داگرتنی ئەپ', 'Install App')}
-                      </span>
+                <button
+                  type="button"
+                  dir={isRTL ? 'rtl' : 'ltr'}
+                  onClick={handleSidebarInstallClick}
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#467586] to-[#58899A] hover:from-[#3B6878] hover:to-[#467586] text-white shadow-[0_6px_18px_rgba(30,142,147,0.20)] flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer border-0"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                      <Download className="w-4 h-4 text-white stroke-[2.4]" />
                     </div>
-                    <span className="text-[10px] font-bold bg-white/20 px-2.5 py-1 rounded-full text-white/95">
-                      {tr('تحميل مباشر', 'داگرتن', 'Download')}
+                    <span className="text-xs sm:text-sm font-black tracking-wide">
+                      {tr('تثبيت التطبيق', 'داگرتنی ئەپ', 'Install App')}
                     </span>
-                  </button>
-                )}
+                  </div>
+                  <span className="text-[10px] font-bold bg-white/20 px-2.5 py-1 rounded-full text-white/95">
+                    {tr('تحميل مباشر', 'داگرتن', 'Download')}
+                  </span>
+                </button>
 
                 {/* 0. بطاقة الحساب والمصادقة */}
                 <div

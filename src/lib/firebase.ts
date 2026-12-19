@@ -166,6 +166,7 @@ export const COLLECTIONS = {
   SURVEYS: 'surveys',
   SURVEY_RESPONSES: 'SurveyResponses',
   USER_FCM_TOKENS: 'user_fcm_tokens',
+  REPORT_COUNTERS: 'report_counters',
 } as const;
 
 const NUMERIC_COUNTERS_KEY = 'cave_baadre_numeric_id_counters_v1';

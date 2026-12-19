@@ -110,6 +110,8 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
   // Step 9: Review & Dispatch
   const [createdReport, setCreatedReport] = useState<CivicReport | null>(null);
   const [isSent, setIsSent] = useState(false);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const isSubmittingRef = React.useRef(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -216,7 +218,11 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
     setPhotoItems((prev) => [...prev, ...newItems].slice(0, MAX_UPLOAD_IMAGES));
   };
 
-  const handleSaveAndSendWhatsApp = () => {
+  const handleSaveAndSendWhatsApp = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setIsSubmittingReport(true);
+    setValidationError(null);
     playSuccessSound();
     let reportToDispatch = createdReport;
 
@@ -267,27 +273,32 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
       images: finalImagesList,
     };
 
-    if (!reportToDispatch) {
-      try {
+    try {
+      if (!reportToDispatch) {
         if (editingReport) {
           reportToDispatch =
             updateCitizenReport(editingReport.id, reportPayload) || editingReport;
         } else {
-          reportToDispatch = submitNewReport(reportPayload);
+          reportToDispatch = await submitNewReport(reportPayload);
         }
         setCreatedReport(reportToDispatch);
-      } catch (err: any) {
-        setValidationError(
-          err?.message ||
-            tr(
-              'الحد الأقصى اليومي 3 بلاغات لكل مواطن.',
-              'زۆرترین سنووری ڕۆژانە ٣ سکاڵایە بۆ هەر هاووڵاتییەک.',
-              'Maximum daily limit is 3 reports per citizen.'
-            )
-        );
-        return;
       }
+    } catch (err: any) {
+      setValidationError(
+        err?.message ||
+          tr(
+            'تعذر توليد رمز البلاغ وحفظه حالياً، يرجى المحاولة مرة أخرى.',
+            'نەتوانرا کۆدی سکاڵا دروست بکرێت و پاشەکەوت بکرێت، تکایە دووبارە هەوڵبدە.',
+            'Could not allocate tracking code and save report. Please try again.'
+          )
+      );
+      isSubmittingRef.current = false;
+      setIsSubmittingReport(false);
+      return;
     }
+
+    isSubmittingRef.current = false;
+    setIsSubmittingReport(false);
 
     if (reportToDispatch) {
       const msg = formatWhatsAppReportMessage(reportToDispatch);
@@ -824,17 +835,29 @@ export const SubmitReportWizardModal: React.FC<SubmitReportWizardModalProps> = (
             ) : (
               <button
                 type="button"
+                disabled={isSubmittingReport}
                 onClick={handleSaveAndSendWhatsApp}
-                className="px-5 sm:px-6 py-2.5 rounded-xl bg-[#46674D] hover:bg-[#36593F] text-white font-black text-xs flex items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
+                className="px-5 sm:px-6 py-2.5 rounded-xl bg-[#46674D] hover:bg-[#36593F] disabled:opacity-80 text-white font-black text-xs flex items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
               >
-                <MessageCircle className="w-4 h-4 stroke-[2.2]" />
-                <span>
-                  {tr(
-                    'إرسال واتساب وحفظ البلاغ',
-                    'ناردنی واتسئەپ و پاشەکەوتکردن',
-                    'Save & Send WhatsApp'
-                  )}
-                </span>
+                {isSubmittingReport ? (
+                  <>
+                    <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-[spin_0.5s_linear_infinite]" />
+                    <span>
+                      {tr('جاري الحفظ وتوليد الرمز...', 'پاشەکەوتکردن و دروستکردنی کۆد...', 'Saving & issuing code...')}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <MessageCircle className="w-4 h-4 stroke-[2.2]" />
+                    <span>
+                      {tr(
+                        'إرسال واتساب وحفظ البلاغ',
+                        'ناردنی واتسئەپ و پاشەکەوتکردن',
+                        'Save & Send WhatsApp'
+                      )}
+                    </span>
+                  </>
+                )}
               </button>
             )}
           </div>

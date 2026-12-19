@@ -157,8 +157,8 @@ export interface BaadreContextType {
   dismissNewAdminReportAlert: () => void;
 
   // Actions
-  submitReport: (input: SubmitReportInput) => CivicReport;
-  submitNewReport: (input: SubmitReportInput) => CivicReport;
+  submitReport: (input: SubmitReportInput) => Promise<CivicReport>;
+  submitNewReport: (input: SubmitReportInput) => Promise<CivicReport>;
   updateCitizenReport: (reportId: string, input: SubmitReportInput) => CivicReport | undefined;
   findReportByTrackingCode: (code: string) => CivicReport | undefined;
   claimReportByTrackingCode: (code: string) => CivicReport | undefined;

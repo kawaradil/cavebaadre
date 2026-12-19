@@ -237,6 +237,19 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "surveyId", "surveyTitle", "createdAt"]
+    },
+    "ReportCounter": {
+      "title": "ReportCounter",
+      "description": "Centralized atomic sequence counter for Iraq-timezone daily report tracking codes (YYYYMMDD) and global numeric report IDs.",
+      "type": "object",
+      "properties": {
+        "counterId": { "type": "string", "maxLength": 32 },
+        "dateKey": { "type": "string", "maxLength": 8, "pattern": "^[0-9]{8}$" },
+        "lastSeq": { "type": "integer", "minimum": 1 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "lastReportId": { "type": "string", "maxLength": 32, "pattern": "^[0-9]+$" }
+      },
+      "required": ["counterId", "lastSeq", "updatedAt"]
     }
   },
   "firestore": {
@@ -287,6 +300,10 @@
     "/SurveyResponses/{responseId}": {
       "schema": { "$ref": "#/entities/CitizenSurveyResponse" },
       "description": "Citizen answers to community surveys, each linked to surveyId."
+    },
+    "/report_counters/{counterId}": {
+      "schema": { "$ref": "#/entities/ReportCounter" },
+      "description": "Centralized transactional counters for daily BDR-YYYYMMDD-N tracking codes (Asia/Baghdad) and global numeric report IDs."
     }
   }
 }

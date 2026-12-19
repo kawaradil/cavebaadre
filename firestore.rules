@@ -267,6 +267,54 @@ service cloud.firestore {
     }
 
     // =====================================================================
+    // 5b. Centralized Report Tracking Counters (/report_counters/{counterId})
+    //     - Daily Iraq-timezone counters use ID YYYYMMDD (strict +1 increment).
+    //     - Global numeric ID counter uses ID 'global_report_id' (monotonic forward step).
+    //     - Delete is always denied to prevent resetting sequences.
+    // =====================================================================
+    function isValidDailyCounterId(counterId) {
+      return counterId.matches('^[0-9]{8}$');
+    }
+
+    function isValidReportCounterId(counterId) {
+      return isValidDailyCounterId(counterId) || counterId == 'global_report_id';
+    }
+
+    match /report_counters/{counterId} {
+      allow get: if isSignedIn() && isValidReportCounterId(counterId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidReportCounterId(counterId)
+        && request.resource.data.keys().hasAll(['counterId', 'lastSeq', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['counterId', 'dateKey', 'lastSeq', 'updatedAt', 'lastReportId'])
+        && request.resource.data.counterId == counterId
+        && request.resource.data.lastSeq is int
+        && request.resource.data.lastSeq >= 1
+        && request.resource.data.lastSeq <= 1000000
+        && request.resource.data.updatedAt is string
+        && (
+          !isValidDailyCounterId(counterId) ||
+          (('dateKey' in request.resource.data) && request.resource.data.dateKey == counterId)
+        );
+
+      allow update: if isSignedIn()
+        && isValidReportCounterId(counterId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeq', 'updatedAt', 'lastReportId'])
+        && request.resource.data.counterId == resource.data.counterId
+        && request.resource.data.lastSeq is int
+        && request.resource.data.updatedAt is string
+        && (
+          (isValidDailyCounterId(counterId) && request.resource.data.lastSeq == resource.data.lastSeq + 1) ||
+          (counterId == 'global_report_id'
+            && request.resource.data.lastSeq >= resource.data.lastSeq + 1
+            && request.resource.data.lastSeq <= resource.data.lastSeq + 100)
+        );
+
+      allow delete: if false;
+    }
+
+    // =====================================================================
     // 6. Published Completed Works (/CompletedWork/{workId})
     // =====================================================================
     match /CompletedWork/{workId} {
