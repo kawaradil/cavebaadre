@@ -217,19 +217,35 @@ export const ReportResolutionAndRejectionStep: React.FC<ReportResolutionAndRejec
 
                   <div className="flex flex-wrap items-center gap-2">
                     {resolvedImages.length < MAX_UPLOAD_IMAGES && (
-                      <label className="flex-1 inline-flex items-center justify-center gap-2 p-2.5 rounded-xl border border-dashed border-emerald-400 bg-[#F4F9F5] hover:bg-emerald-50 transition-all cursor-pointer">
-                        <Upload className="w-4 h-4 text-emerald-600" />
-                        <span className="text-xs font-black text-[#1E3725]">
-                          {tr('اختيار صور الإنجاز', 'هەڵبژاردنی وێنەکان', 'Select Photos')}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={onResolvedImagesUpload}
-                          className="hidden"
-                        />
-                      </label>
+                      <>
+                        <label className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer active:scale-95">
+                          <Camera className="w-4 h-4" />
+                          <span className="text-xs font-black">
+                            {tr('فتح الكاميرا', 'کردنەوەی کامێرا', 'Open Camera')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={onResolvedImagesUpload}
+                            className="hidden"
+                          />
+                        </label>
+
+                        <label className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 p-2.5 rounded-xl border border-dashed border-emerald-400 bg-[#F4F9F5] hover:bg-emerald-50 transition-all cursor-pointer">
+                          <Upload className="w-4 h-4 text-emerald-600" />
+                          <span className="text-xs font-black text-[#1E3725]">
+                            {tr('اختيار صور الإنجاز', 'هەڵبژاردنی وێنەکان', 'Select Photos')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={onResolvedImagesUpload}
+                            className="hidden"
+                          />
+                        </label>
+                      </>
                     )}
                   </div>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, Upload, Loader2 } from 'lucide-react';
+import { X, CheckCircle2, Upload, Loader2, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useBaadre } from '../context/BaadreContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -267,21 +267,36 @@ export const AddOrganizationProjectModal: React.FC<AddOrganizationProjectModalPr
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2">
                 {beforeImages.length < MAX_UPLOAD_IMAGES && (
-                  <label className="p-3 rounded-2xl bg-amber-50/70 border border-dashed border-amber-300 flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:bg-amber-50 transition-colors text-center">
-                    <Upload className="w-4 h-4 text-amber-700" />
-                    <span className="text-xs font-black text-amber-900">
-                      {beforeImages.length > 0
-                        ? `${tr('صور البلاغ (قبل)', 'وێنەکانی سکاڵا (پێش)', 'Before Photos')} (${beforeImages.length}/${MAX_UPLOAD_IMAGES})`
-                        : tr('رفع صور البلاغ - قبل (حتى 10 صور)', 'بارکردنی وێنەی سکاڵا - پێش (تا 10 وێنە)', 'Upload Before Photos (up to 10)')}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => handleImageUpload(e, 'before')}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="p-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-center">
+                      <Camera className="w-4 h-4" />
+                      <span className="text-[11px] font-black">
+                        {tr('فتح الكاميرا (قبل)', 'کامێرا (پێش)', 'Camera (Before)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => handleImageUpload(e, 'before')}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="p-2.5 rounded-2xl bg-amber-50/70 border border-dashed border-amber-300 flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-amber-50 transition-colors text-center">
+                      <Upload className="w-4 h-4 text-amber-700" />
+                      <span className="text-[11px] font-black text-amber-900">
+                        {beforeImages.length > 0
+                          ? `${tr('صور (قبل)', 'وێنە (پێش)', 'Before')} (${beforeImages.length}/${MAX_UPLOAD_IMAGES})`
+                          : tr('رفع صور (قبل)', 'بارکردن (پێش)', 'Upload (Before)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => handleImageUpload(e, 'before')}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 )}
                 {beforeImages.length > 0 && (
                   <div className="grid grid-cols-2 gap-1.5">
@@ -313,21 +328,36 @@ export const AddOrganizationProjectModal: React.FC<AddOrganizationProjectModalPr
 
               <div className="space-y-2">
                 {afterImages.length < MAX_UPLOAD_IMAGES && (
-                  <label className="p-3 rounded-2xl bg-[#E8F4EA]/70 border border-dashed border-[#88B793] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:bg-[#E8F4EA] transition-colors text-center">
-                    <Upload className="w-4 h-4 text-[#46674D]" />
-                    <span className="text-xs font-black text-[#1E3725]">
-                      {afterImages.length > 0
-                        ? `${tr('صور الإنجاز (بعد)', 'وێنەکانی ئەنجامدان (دوای)', 'After Photos')} (${afterImages.length}/${MAX_UPLOAD_IMAGES})`
-                        : tr('رفع صور الإنجاز - بعد (حتى 10 صور)', 'بارکردنی وێنەی ئەنجامدان - دوای (تا 10 وێنە)', 'Upload After Photos (up to 10)')}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => handleImageUpload(e, 'after')}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="p-2.5 rounded-2xl bg-[#46674D] hover:bg-[#36593F] text-white flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-center">
+                      <Camera className="w-4 h-4" />
+                      <span className="text-[11px] font-black">
+                        {tr('فتح الكاميرا (بعد)', 'کامێرا (دوای)', 'Camera (After)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => handleImageUpload(e, 'after')}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="p-2.5 rounded-2xl bg-[#E8F4EA]/70 border border-dashed border-[#88B793] flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-[#E8F4EA] transition-colors text-center">
+                      <Upload className="w-4 h-4 text-[#46674D]" />
+                      <span className="text-[11px] font-black text-[#1E3725]">
+                        {afterImages.length > 0
+                          ? `${tr('صور (بعد)', 'وێنە (دوای)', 'After')} (${afterImages.length}/${MAX_UPLOAD_IMAGES})`
+                          : tr('رفع صور (بعد)', 'بارکردن (دوای)', 'Upload (After)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => handleImageUpload(e, 'after')}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 )}
                 {afterImages.length > 0 && (
                   <div className="grid grid-cols-2 gap-1.5">

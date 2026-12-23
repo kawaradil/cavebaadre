@@ -104,26 +104,45 @@ export const WizardStepsContentEarly: React.FC<WizardStepsContentEarlyProps> = (
 
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             {photoItems.length < MAX_UPLOAD_IMAGES ? (
-              <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#46674D] hover:bg-[#36593F] text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95">
-                <Upload className="w-4 h-4" />
-                <span>
-                  {tr(
-                    `اختيار صور من الجهاز (${photoItems.length}/${MAX_UPLOAD_IMAGES})`,
-                    `هەڵبژاردنی وێنە (${photoItems.length}/${MAX_UPLOAD_IMAGES})`,
-                    `Select Photos (${photoItems.length}/${MAX_UPLOAD_IMAGES})`
-                  )}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => {
-                    setValidationError(null);
-                    onImageSelect(e);
-                  }}
-                  className="hidden"
-                />
-              </label>
+              <>
+                <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#46674D] hover:bg-[#36593F] text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95">
+                  <Camera className="w-4 h-4" />
+                  <span>
+                    {tr('فتح الكاميرا', 'کردنەوەی کامێرا', 'Open Camera')}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => {
+                      setValidationError(null);
+                      onImageSelect(e);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-[#E8F4EA] text-[#1E3725] border border-[#46674D]/40 font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95">
+                  <Upload className="w-4 h-4 text-[#46674D]" />
+                  <span>
+                    {tr(
+                      `اختيار صور من الجهاز (${photoItems.length}/${MAX_UPLOAD_IMAGES})`,
+                      `هەڵبژاردنی وێنە (${photoItems.length}/${MAX_UPLOAD_IMAGES})`,
+                      `Select Photos (${photoItems.length}/${MAX_UPLOAD_IMAGES})`
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => {
+                      setValidationError(null);
+                      onImageSelect(e);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </>
             ) : (
               <div className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs font-black">
                 {tr(
